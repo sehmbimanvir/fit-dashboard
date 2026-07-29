@@ -535,7 +535,7 @@ button:focus-visible {
 
 .app-body {
   display: grid;
-  grid-template-columns: 425px 1fr;
+  grid-template-columns: 330px 1fr;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -566,7 +566,7 @@ button:focus-visible {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  min-width: 350px;
+  min-width: 100%;
   overflow: hidden;
 }
 
@@ -2132,20 +2132,6 @@ button:focus-visible {
   font-weight: 500;
 }
 
-.supporter-box {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.85rem;
-  border-radius: 10px;
-  background: var(--accent-glow);
-  border: 1px solid var(--border-accent);
-}
-
-.supporter-box strong { font-size: 0.9rem; }
-.supporter-box p { margin: 0; }
-
 .links-box {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -3157,7 +3143,7 @@ button:focus-visible {
     left: 0;
     top: 49px;
     bottom: 0;
-    width: 350px;
+    width: 300px;
     z-index: 150;
     box-shadow: var(--shadow-lg);
     transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -3309,7 +3295,6 @@ button:focus-visible {
     line-height: 1.35;
   }
   .settings-grid { grid-template-columns: 1fr; }
-  .supporter-box { flex-direction: column; align-items: flex-start; }
   .detail-title-row { flex-direction: column; align-items: flex-start; }
   .detail-stats-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

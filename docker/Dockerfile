@@ -5,25 +5,24 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-ARG VITE_API_BASE=/api
+ARG VITE_API_BASE=/fit-dashboard/api
 ENV VITE_API_BASE=${VITE_API_BASE}
 RUN npm run build
 
-FROM rust:1-bookworm AS backend-builder
-WORKDIR /app
-
-COPY src-tauri/Cargo.toml ./src-tauri/Cargo.toml
-COPY src-tauri/src ./src-tauri/src
-RUN cd src-tauri && cargo build --release --features web
-
-FROM debian:bookworm-slim
+FROM python:3.11-slim
 RUN apt-get update \
-		&& apt-get install -y --no-install-recommends ca-certificates nginx \
+		&& apt-get install -y --no-install-recommends ca-certificates nginx curl build-essential \
 		&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=backend-builder /app/src-tauri/target/release/fit-dashboard-core /usr/local/bin/fit-dashboard
+
+# Install python dependencies
+COPY backend/requirements.txt ./backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+
+COPY backend/ ./backend/
 COPY --from=frontend-builder /app/dist /usr/share/nginx/html
+RUN ln -s . /usr/share/nginx/html/fit-dashboard
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 RUN rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
 
@@ -31,7 +30,8 @@ RUN cat <<'EOF' >/usr/local/bin/start-fit-dashboard.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
-fit-dashboard &
+# Start python backend
+python -m backend.main &
 backend_pid=$!
 
 cleanup() {
@@ -55,7 +55,6 @@ RUN chmod +x /usr/local/bin/start-fit-dashboard.sh
 ENV FIT_DASHBOARD_DOCKER=1
 ENV FIT_DASHBOARD_DATA_DIR=/data
 ENV FIT_DASHBOARD_DB=/data/fit-dashboard.duckdb
-ENV RUST_LOG=info,fit_dashboard_core=debug,hyper=warn,h2=warn
 
 EXPOSE 80
 VOLUME ["/data"]

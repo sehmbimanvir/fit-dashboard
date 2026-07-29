@@ -12,11 +12,8 @@ import { OverviewWeeklyTrend } from "./OverviewWeeklyTrend";
 import { OverviewActivityTable } from "./OverviewActivityTable";
 import { DatePickerPopover } from "./DatePickerPopover";
 import { DateRange } from "react-day-picker";
-import { DonationBanner } from "./DonationBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { api } from "../lib/api";
-import { isTauri } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
 import { exportSingleActivity, exportBulkActivities, type ExportFormat, type BulkExportProgress } from "../lib/exportUtils";
 import { useSettingsStore } from "../stores/settingsStore";
 import type { Activity, RecordPoint } from "../types";
@@ -118,7 +115,7 @@ function parseActivityMetadata(raw?: string): ActivityMetadata | null {
 }
 
 function isTauriRuntime(): boolean {
-  return isTauri();
+  return false;
 }
 
 function normalizeSemver(value: string): string | null {
@@ -267,7 +264,7 @@ function IconFlame() {
   return <svg width="18" height="18" viewBox="0 0 24 24" {...svgProps}><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z" /></svg>;
 }
 function IconVo2() {
-  return <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M4.882 19q-1.203 0-2.042-.854Q2 17.293 2 16.073v-4.161q0-1.007.433-1.886q.433-.878 1.223-1.487l4.113-3.227q.427-.333.656-.813t.229-1.026V2h1v1.473q0 .546.238 1.026t.672.813l4.094 3.226q.784.61 1.217 1.488q.433.879.433 1.885v.32h-1v-.32q0-.763-.339-1.43t-.927-1.15L11.54 7.375v10.987q-.489-.373-.748-.951q-.258-.578-.252-1.338V6.608L9.154 5.48L7.75 6.608v9.465q.006 1.212-.83 2.07T4.882 19m.009-1q.784 0 1.325-.571t.534-1.356V7.375L4.266 9.331q-.608.483-.937 1.15Q3 11.149 3 11.911v4.162q0 .804.553 1.366q.553.561 1.338.561m8.801 1q-.31 0-.539-.23t-.23-.54v-3.845q0-.31.23-.54t.54-.23h2.346q.309 0 .539.23t.23.54v3.846q0 .31-.23.54q-.23.229-.54.229zm.116-.885h2.115V14.5h-2.115zM18.192 21v-2.366q0-.326.222-.548q.22-.22.548-.22h2.269V16.5h-3.039v-.885h3.154q.327 0 .548.222q.222.22.222.548v1.596q0 .327-.222.548q-.221.221-.548.221h-2.269v1.366h3.038V21zm-4.769-8.315"/></svg>
+  return <svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M4.882 19q-1.203 0-2.042-.854Q2 17.293 2 16.073v-4.161q0-1.007.433-1.886q.433-.878 1.223-1.487l4.113-3.227q.427-.333.656-.813t.229-1.026V2h1v1.473q0 .546.238 1.026t.672.813l4.094 3.226q.784.61 1.217 1.488q.433.879.433 1.885v.32h-1v-.32q0-.763-.339-1.43t-.927-1.15L11.54 7.375v10.987q-.489-.373-.748-.951q-.258-.578-.252-1.338V6.608L9.154 5.48L7.75 6.608v9.465q.006 1.212-.83 2.07T4.882 19m.009-1q.784 0 1.325-.571t.534-1.356V7.375L4.266 9.331q-.608.483-.937 1.15Q3 11.149 3 11.911v4.162q0 .804.553 1.366q.553.561 1.338.561m8.801 1q-.31 0-.539-.23t-.23-.54v-3.845q0-.31.23-.54t.54-.23h2.346q.309 0 .539.23t.23.54v3.846q0 .31-.23.54q-.23.229-.54.229zm.116-.885h2.115V14.5h-2.115zM18.192 21v-2.366q0-.326.222-.548q.22-.22.548-.22h2.269V16.5h-3.039v-.885h3.154q.327 0 .548.222q.222.22.222.548v1.596q0 .327-.222.548q-.221.221-.548.221h-2.269v1.366h3.038V21zm-4.769-8.315" /></svg>
 }
 
 /* ── Dashboard Component ─────────────────────────────────────────── */
@@ -348,17 +345,7 @@ export function Dashboard({ onLogout }: Props) {
     let cancelled = false;
 
     const resolveCurrentVersion = async (): Promise<string> => {
-      const fallbackVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "unknown";
-      try {
-        if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-          const { getVersion } = await import("@tauri-apps/api/app");
-          const version = await getVersion();
-          return version || fallbackVersion;
-        }
-      } catch {
-        // Ignore and continue with fallback for web mode or API failures.
-      }
-      return fallbackVersion;
+      return typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "unknown";
     };
 
     const loadVersionStatus = async () => {
@@ -745,41 +732,8 @@ export function Dashboard({ onLogout }: Props) {
     }
   }
 
-  async function importFromDesktopDialog() {
-    if (isImporting || isSyncing) return;
-    setForceBrowserPicker(false);
-    let picked: string | string[] | null = null;
-    try {
-      picked = await open({
-        multiple: true,
-        filters: [
-          { name: "Activity logs", extensions: ["fit", "FIT", "tcx", "TCX", "gpx", "GPX"] },
-          { name: "FIT", extensions: ["fit", "FIT"] },
-          { name: "TCX", extensions: ["tcx", "TCX"] },
-          { name: "GPX", extensions: ["gpx", "GPX"] },
-        ],
-      });
-    } catch (err) {
-      setForceBrowserPicker(true);
-      setImportMessage(
-        `Native file picker unavailable (${err instanceof Error ? err.message : "unknown"}). Falling back to browser picker.`
-      );
-      // Trigger browser picker immediately so users do not need a second click.
-      fileInputRef.current?.click();
-      return;
-    }
-    if (!picked) return;
-
-    const paths = (Array.isArray(picked) ? picked : [picked]).map((p) => p.trim());
-    await importFromPaths(paths);
-  }
-
   function handleSelectFilesClick() {
     if (isImporting || isSyncing) return;
-    if (isTauriRuntime() && !forceBrowserPicker) {
-      void importFromDesktopDialog();
-      return;
-    }
     fileInputRef.current?.click();
   }
 
@@ -1009,8 +963,8 @@ export function Dashboard({ onLogout }: Props) {
   const hasFilters = filterSport !== "all" || dateFrom || dateTo || minDurationMinutes || maxDurationMinutes || searchQuery;
   const importDisplayIndex = importProgress
     ? (importProgress.status === "processing"
-        ? (importProgress.currentIndex ?? importProgress.completed)
-        : importProgress.completed)
+      ? (importProgress.currentIndex ?? importProgress.completed)
+      : importProgress.completed)
     : 0;
   const selectedMetadata = useMemo(
     () => parseActivityMetadata(selectedActivity?.metadata_json),
@@ -1398,85 +1352,85 @@ export function Dashboard({ onLogout }: Props) {
             <div className="activity-list-box">
               <div className="activity-list">
                 {sortedForList.map((a) => {
-                const isRenaming = renameTarget?.id === a.id;
-                const isDeleting = deleteTarget === a.id;
-                const isActive = selectedActivity?.id === a.id;
+                  const isRenaming = renameTarget?.id === a.id;
+                  const isDeleting = deleteTarget === a.id;
+                  const isActive = selectedActivity?.id === a.id;
 
                   return (
-                  <div key={a.id} className={`activity-item ${isActive ? "active" : ""}`}>
-                    {isRenaming ? (
-                      <div className="inline-rename">
-                        <input
-                          autoFocus
-                          value={renameTarget.name}
-                          onChange={(e) => setRenameTarget({ ...renameTarget, name: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") void confirmRename();
-                            if (e.key === "Escape") setRenameTarget(null);
-                          }}
-                        />
-                        <div className="inline-actions">
-                          <button className="btn-compact confirm" onClick={() => void confirmRename()} title={t("sidebar.save")}><IconCheck /> {t("sidebar.save")}</button>
-                          <button className="btn-compact cancel" onClick={() => setRenameTarget(null)} title={t("sidebar.cancel")}><IconX /> {t("sidebar.cancel")}</button>
-                        </div>
-                      </div>
-                    ) : isDeleting ? (
-                      <div className="inline-delete-confirm">
-                        <span>{t("sidebar.deleteActivity")}</span>
-                        <div className="inline-actions">
-                          <button className="btn-compact danger" onClick={() => void confirmDelete()}><IconTrash /> {t("sidebar.delete")}</button>
-                          <button className="btn-compact cancel" onClick={() => setDeleteTarget(null)}><IconX /> {t("sidebar.cancel")}</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="activity-item-wrapper" style={{ display: "flex", alignItems: "center", position: "relative", minWidth: 0 }}>
-                        {tab === "compare" && (
-                          <input 
-                            className="compare-checkbox"
-                            type="checkbox" 
-                            checked={compareIds.includes(a.id)}
-                            onChange={(e) => {
-                               if (e.target.checked && compareIds.length < 4) {
-                                  setCompareIds([...compareIds, a.id]);
-                               } else if (!e.target.checked) {
-                                  setCompareIds(compareIds.filter(id => id !== a.id));
-                               }
+                    <div key={a.id} className={`activity-item ${isActive ? "active" : ""}`}>
+                      {isRenaming ? (
+                        <div className="inline-rename">
+                          <input
+                            autoFocus
+                            value={renameTarget.name}
+                            onChange={(e) => setRenameTarget({ ...renameTarget, name: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void confirmRename();
+                              if (e.key === "Escape") setRenameTarget(null);
                             }}
-                            disabled={!compareIds.includes(a.id) && compareIds.length >= 4}
                           />
-                        )}
-                        <div
-                          className="activity-item-content"
-                          role="button"
-                          tabIndex={0}
-                          style={{ flex: 1, paddingLeft: tab === "compare" ? "8px" : "" }}
-                          onClick={() => {
-                            if (tab === "compare") {
-                              const checked = compareIds.includes(a.id);
-                              if (!checked && compareIds.length < 4) setCompareIds([...compareIds, a.id]);
-                              else if (checked) setCompareIds(compareIds.filter(id => id !== a.id));
-                            } else {
-                              void selectActivity(a); 
-                              setTab("individual"); 
-                            }
-                          }}
-                          onContextMenu={(e) => onItemContextMenu(e, a)}
-                        >
-                          <span className="activity-name">{a.activity_name || a.file_name}</span>
-                          <div className="activity-meta-rows">
-                            <div className="activity-meta-row" style={{ color: "var(--text-muted)", marginBottom: "4px" }}>
-                              <span>{formatDateShort(a.start_ts_utc)} &bull; {formatTimeShort(a.start_ts_utc)}</span>
-                            </div>
-                            <div className="activity-meta-row" style={{ fontWeight: 600 }}>
-                              <span className="activity-pill">{(a.distance_m / distanceDivisorValue).toFixed(1)} {distanceSuffix}</span>
-                              <span className="spacer" />
-                              <span className="activity-pill">{formatDuration(a.duration_s)}</span>
+                          <div className="inline-actions">
+                            <button className="btn-compact confirm" onClick={() => void confirmRename()} title={t("sidebar.save")}><IconCheck /> {t("sidebar.save")}</button>
+                            <button className="btn-compact cancel" onClick={() => setRenameTarget(null)} title={t("sidebar.cancel")}><IconX /> {t("sidebar.cancel")}</button>
+                          </div>
+                        </div>
+                      ) : isDeleting ? (
+                        <div className="inline-delete-confirm">
+                          <span>{t("sidebar.deleteActivity")}</span>
+                          <div className="inline-actions">
+                            <button className="btn-compact danger" onClick={() => void confirmDelete()}><IconTrash /> {t("sidebar.delete")}</button>
+                            <button className="btn-compact cancel" onClick={() => setDeleteTarget(null)}><IconX /> {t("sidebar.cancel")}</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="activity-item-wrapper" style={{ display: "flex", alignItems: "center", position: "relative", minWidth: 0 }}>
+                          {tab === "compare" && (
+                            <input
+                              className="compare-checkbox"
+                              type="checkbox"
+                              checked={compareIds.includes(a.id)}
+                              onChange={(e) => {
+                                if (e.target.checked && compareIds.length < 4) {
+                                  setCompareIds([...compareIds, a.id]);
+                                } else if (!e.target.checked) {
+                                  setCompareIds(compareIds.filter(id => id !== a.id));
+                                }
+                              }}
+                              disabled={!compareIds.includes(a.id) && compareIds.length >= 4}
+                            />
+                          )}
+                          <div
+                            className="activity-item-content"
+                            role="button"
+                            tabIndex={0}
+                            style={{ flex: 1, paddingLeft: tab === "compare" ? "8px" : "" }}
+                            onClick={() => {
+                              if (tab === "compare") {
+                                const checked = compareIds.includes(a.id);
+                                if (!checked && compareIds.length < 4) setCompareIds([...compareIds, a.id]);
+                                else if (checked) setCompareIds(compareIds.filter(id => id !== a.id));
+                              } else {
+                                void selectActivity(a);
+                                setTab("individual");
+                              }
+                            }}
+                            onContextMenu={(e) => onItemContextMenu(e, a)}
+                          >
+                            <span className="activity-name">{a.activity_name || a.file_name}</span>
+                            <div className="activity-meta-rows">
+                              <div className="activity-meta-row" style={{ color: "var(--text-muted)", marginBottom: "4px" }}>
+                                <span>{formatDateShort(a.start_ts_utc)} &bull; {formatTimeShort(a.start_ts_utc)}</span>
+                              </div>
+                              <div className="activity-meta-row" style={{ fontWeight: 600 }}>
+                                <span className="activity-pill">{(a.distance_m / distanceDivisorValue).toFixed(1)} {distanceSuffix}</span>
+                                <span className="spacer" />
+                                <span className="activity-pill">{formatDuration(a.duration_s)}</span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
                   );
                 })}
                 {filtered.length === 0 && (
@@ -1515,12 +1469,6 @@ export function Dashboard({ onLogout }: Props) {
 
         {/* ── Main Content ───────────────────────────────────── */}
         <main className="main-content">
-          <DonationBanner
-            supporterBadge={supporterBadge}
-            dismissed={bannerDismissed}
-            onDismiss={() => setBannerDismissed(true)}
-          />
-
           {tab === "overview" ? (
             activities.length === 0 ? (
               <div className="empty-state">
@@ -1528,30 +1476,30 @@ export function Dashboard({ onLogout }: Props) {
                 <span>{t("overview.importLogsToSee")}</span>
               </div>
             ) : (
-            <>
-              <div className="stats-row">
-                <div className="stat-card"><div className="stat-icon"><IconActivity /></div><div className="stat-value">{filtered.length}</div><div className="stat-label">{t("overview.filteredActivities")}</div></div>
-                <div className="stat-card"><div className="stat-icon"><IconDistance /></div><div className="stat-value">{totalDistance.toFixed(1)} <small>{distanceSuffix}</small></div><div className="stat-label">{t("overview.totalDistance")}</div></div>
-                <div className="stat-card"><div className="stat-icon"><IconClock /></div><div className="stat-value">{formatDuration(totalDuration)}</div><div className="stat-label">{t("overview.totalDuration")}</div></div>
-                <div className="stat-card"><div className="stat-icon"><IconSport /></div><div className="stat-value">{filteredSports.length}</div><div className="stat-label">{t("overview.uniqueSports")}</div></div>
-              </div>
-              <div className="stats-row">
-                <div className="stat-card"><div className="stat-icon"><IconAvg /></div><div className="stat-value">{avgDistance.toFixed(1)} <small>{distanceSuffix}</small></div><div className="stat-label">{t("overview.avgDistancePerActivity")}</div></div>
-                <div className="stat-card"><div className="stat-icon"><IconClock /></div><div className="stat-value">{formatDurationShort(avgDuration)}</div><div className="stat-label">{t("overview.avgDurationPerActivity")}</div></div>
-                <div className="stat-card"><div className="stat-icon"><IconDevice /></div><div className="stat-value">{filteredDevices.length}</div><div className="stat-label">{t("overview.devices")}</div></div>
-              </div>
-              <div className="overview-contribution-row">
-                <div className="overview-contribution-main">
-                  <ActivityContributionHeatmap activities={filtered} />
+              <>
+                <div className="stats-row">
+                  <div className="stat-card"><div className="stat-icon"><IconActivity /></div><div className="stat-value">{filtered.length}</div><div className="stat-label">{t("overview.filteredActivities")}</div></div>
+                  <div className="stat-card"><div className="stat-icon"><IconDistance /></div><div className="stat-value">{totalDistance.toFixed(1)} <small>{distanceSuffix}</small></div><div className="stat-label">{t("overview.totalDistance")}</div></div>
+                  <div className="stat-card"><div className="stat-icon"><IconClock /></div><div className="stat-value">{formatDuration(totalDuration)}</div><div className="stat-label">{t("overview.totalDuration")}</div></div>
+                  <div className="stat-card"><div className="stat-icon"><IconSport /></div><div className="stat-value">{filteredSports.length}</div><div className="stat-label">{t("overview.uniqueSports")}</div></div>
                 </div>
-                <div className="overview-contribution-side">
-                  <OverviewSportTypeDonut activities={filtered} theme={theme} />
+                <div className="stats-row">
+                  <div className="stat-card"><div className="stat-icon"><IconAvg /></div><div className="stat-value">{avgDistance.toFixed(1)} <small>{distanceSuffix}</small></div><div className="stat-label">{t("overview.avgDistancePerActivity")}</div></div>
+                  <div className="stat-card"><div className="stat-icon"><IconClock /></div><div className="stat-value">{formatDurationShort(avgDuration)}</div><div className="stat-label">{t("overview.avgDurationPerActivity")}</div></div>
+                  <div className="stat-card"><div className="stat-icon"><IconDevice /></div><div className="stat-value">{filteredDevices.length}</div><div className="stat-label">{t("overview.devices")}</div></div>
                 </div>
-              </div>
-              <OverviewLocationMap records={overviewRecords} mapStyle={mapStyle} setMapStyle={setMapStyle} />
-              <OverviewWeeklyTrend activities={filtered} distanceUnit={distanceUnit} theme={theme} />
-              <OverviewActivityTable activities={filtered} distanceUnit={distanceUnit} timeFormat={timeFormat} />
-            </>
+                <div className="overview-contribution-row">
+                  <div className="overview-contribution-main">
+                    <ActivityContributionHeatmap activities={filtered} />
+                  </div>
+                  <div className="overview-contribution-side">
+                    <OverviewSportTypeDonut activities={filtered} theme={theme} />
+                  </div>
+                </div>
+                <OverviewLocationMap records={overviewRecords} mapStyle={mapStyle} setMapStyle={setMapStyle} />
+                <OverviewWeeklyTrend activities={filtered} distanceUnit={distanceUnit} theme={theme} />
+                <OverviewActivityTable activities={filtered} distanceUnit={distanceUnit} timeFormat={timeFormat} />
+              </>
             )
           ) : tab === "compare" ? (
             <CompareCharts compareIds={compareIds} activities={activities} theme={theme} distanceUnit={distanceUnit} />

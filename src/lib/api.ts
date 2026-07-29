@@ -1,5 +1,4 @@
 import axios from "axios";
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Activity, OverviewStats, RecordPoint } from "../types";
 
 type StorageInfo = {
@@ -33,14 +32,12 @@ const SESSION_TS_KEY = "sessionTokenTs";
 const SESSION_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
 
 function isTauriRuntime(): boolean {
-  return isTauri();
+  return false;
 }
 
 function getStoredSession(): string | null {
   const token = localStorage.getItem(SESSION_KEY);
   if (!token) return null;
-  // Desktop (Tauri) tokens never expire — user logs out manually
-  if (isTauriRuntime()) return token;
   const ts = localStorage.getItem(SESSION_TS_KEY);
   if (!ts) return null;
   if (Date.now() - Number(ts) > SESSION_TTL_MS) {
@@ -64,6 +61,32 @@ webClient.interceptors.request.use((config) => {
   return config;
 });
 
+function sanitizeActivityName(name: string, device?: string): string {
+  if (!name) return name;
+
+  // 1. Remove prefix like "YYYY-MM-DD-HHMMSS-"
+  const prefixRegex = /^\d{4}-\d{2}-\d{2}-\d{6}-/;
+  let sanitized = name.replace(prefixRegex, "");
+
+  // 2. Explicitly remove any "-Manvir’s Apple Watch" suffix (handling curly/straight quotes, spaces, and different dashes)
+  sanitized = sanitized.replace(/\s*[-–—]\s*Manvir[’']s\s+Apple\s+Watch/gi, "");
+
+  // 3. Remove suffix matching the device name if present
+  if (device && device.trim()) {
+    const trimmedDevice = device.trim();
+    const escapedDevice = trimmedDevice
+      .replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&') // Escape regex special chars
+      .replace(/['’]/g, "['’]")                  // Support curly/straight quotes
+      .replace(/\s+/g, "[\\s\\xa0]+");           // Support any whitespace/non-breaking space
+    const suffixRegex = new RegExp(`-${escapedDevice}$`, 'i');
+    if (suffixRegex.test(sanitized)) {
+      sanitized = sanitized.replace(suffixRegex, "");
+    }
+  }
+
+  return sanitized.trim();
+}
+
 export const api = {
   setSession(token: string | null) {
     sessionToken = token;
@@ -81,43 +104,25 @@ export const api = {
   getStoredSession,
 
   async status(): Promise<{ needs_onboarding: boolean }> {
-    if (isTauriRuntime()) {
-      return invoke("status");
-    }
     const res = await webClient.get("/status");
     return res.data;
   },
 
   async onboard(username: string, password: string) {
-    if (isTauriRuntime()) {
-      return invoke<{ token: string }>("onboard", { username, password });
-    }
     const res = await webClient.post("/onboard", { username, password });
     return res.data;
   },
 
   async unlock(password: string) {
-    if (isTauriRuntime()) {
-      return invoke<{ token: string }>("unlock", { password });
-    }
     const res = await webClient.post("/unlock", { password });
     return res.data;
   },
 
   async logout() {
-    if (isTauriRuntime()) {
-      await invoke("logout");
-      return;
-    }
     await webClient.post("/logout");
   },
 
   async importFit(file: File) {
-    if (isTauriRuntime()) {
-      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
-      return invoke("import_fit_bytes", { fileName: file.name, bytes });
-    }
-
     const fd = new FormData();
     fd.append("file", file);
     try {
@@ -136,82 +141,54 @@ export const api = {
   },
 
   async importActivityPath(path: string) {
-    if (isTauriRuntime()) {
-      return invoke("import_activity_path", { path });
-    }
     throw new Error("path-based import is only supported in desktop mode");
   },
 
   async syncFitFiles(): Promise<SyncSummary> {
-    if (isTauriRuntime()) {
-      return invoke<SyncSummary>("sync_fit_files");
-    }
     const res = await webClient.post("/sync-fit-files");
     return res.data;
   },
 
   async listSyncFiles(): Promise<string[]> {
-    if (isTauriRuntime()) {
-      return invoke<string[]>("list_sync_files");
-    }
     const res = await webClient.get("/sync-fit-files/list");
     return res.data;
   },
 
   async processSyncFile(path: string): Promise<{ status: "imported" | "duplicate" | "blacklisted" | "skipped" | "ignored"; file: string }> {
-    if (isTauriRuntime()) {
-      return invoke("process_sync_file", { path });
-    }
     const res = await webClient.post("/sync-fit-files/process", { path });
     return res.data;
   },
 
   async getStorageInfo(): Promise<StorageInfo> {
-    if (isTauriRuntime()) {
-      return invoke<StorageInfo>("get_storage_info");
-    }
     const res = await webClient.get("/storage-info");
     return res.data;
   },
 
   async clearBlacklistedHashes(): Promise<ClearBlacklistSummary> {
-    if (isTauriRuntime()) {
-      const removed = await invoke<number>("clear_blacklisted_hashes");
-      return { removed };
-    }
     const res = await webClient.post("/blacklist/clear");
     return res.data;
   },
 
   async getBlacklistedHashCount(): Promise<BlacklistCountSummary> {
-    if (isTauriRuntime()) {
-      const count = await invoke<number>("get_blacklisted_hash_count");
-      return { count };
-    }
     const res = await webClient.get("/blacklist/count");
     return res.data;
   },
 
   async listActivities(): Promise<Activity[]> {
-    if (isTauriRuntime()) {
-      return invoke("list_activities");
-    }
     const res = await webClient.get("/activities");
-    return res.data;
+    const data = res.data as Activity[];
+    return data.map((activity) => ({
+      ...activity,
+      activity_name: sanitizeActivityName(activity.activity_name, activity.device)
+    }));
   },
 
   async getOverview(): Promise<OverviewStats> {
-    if (isTauriRuntime()) {
-      return invoke("get_overview");
-    }
     const res = await webClient.get("/overview");
     return res.data;
   },
 
   async getRecords(activityId: number, resolutionMs = 10000): Promise<RecordPoint[]> {
-    if (isTauriRuntime()) {
-      return invoke("get_records", { activityId, resolutionMs });
-    }
     const res = await webClient.get(`/records/${activityId}`, {
       params: { resolution_ms: resolutionMs }
     });
@@ -219,56 +196,37 @@ export const api = {
   },
 
   async renameActivity(activityId: number, name: string) {
-    if (isTauriRuntime()) {
-      return invoke("rename_activity", { activityId, name });
-    }
     await webClient.patch(`/activities/${activityId}`, { name });
   },
 
   async deleteActivity(activityId: number) {
-    if (isTauriRuntime()) {
-      return invoke("delete_activity", { activityId });
-    }
     await webClient.delete(`/activities/${activityId}`);
   },
 
+  async getLifetimeRunningStats(): Promise<{
+    count: number;
+    total_distance_m: number;
+    total_duration_s: number;
+    max_distance_m: number;
+    avg_distance_m: number;
+    avg_duration_s: number;
+  }> {
+    const res = await webClient.get("/activities/running/stats");
+    return res.data;
+  },
+
   async verifySupporterCode(code: string): Promise<boolean> {
-    if (isTauriRuntime()) {
-      return invoke<boolean>("verify_supporter_code", { code });
-    }
     const res = await webClient.post("/supporter/verify", { code });
     return res.data;
   },
 
   async getSupporterStatus(): Promise<boolean> {
-    if (isTauriRuntime()) {
-      return invoke<boolean>("get_supporter_status");
-    }
     const res = await webClient.get("/supporter/status");
     return res.data;
   },
 
   async setSupporterStatus(active: boolean): Promise<boolean> {
-    if (isTauriRuntime()) {
-      return invoke<boolean>("set_supporter_status", { active });
-    }
     const res = await webClient.post("/supporter/status", { active });
-    return res.data;
-  },
-
-  async getDonationDismissed(): Promise<boolean> {
-    if (isTauriRuntime()) {
-      return invoke<boolean>("get_donation_dismissed");
-    }
-    const res = await webClient.get("/supporter/donation");
-    return res.data;
-  },
-
-  async setDonationDismissed(dismissed: boolean): Promise<boolean> {
-    if (isTauriRuntime()) {
-      return invoke<boolean>("set_donation_dismissed", { dismissed });
-    }
-    const res = await webClient.post("/supporter/donation", { dismissed });
     return res.data;
   }
 };

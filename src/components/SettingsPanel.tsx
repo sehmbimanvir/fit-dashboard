@@ -318,13 +318,13 @@ export function SettingsPanel({ appVersion, versionBadgeStatus }: Props) {
           </select></label>
 
           <label><span>{t("settings.mapStyle")}</span><select value={mapStyle} onChange={(e) => setMapStyle(e.target.value as any)}>
-              <option value="default">{t("settings.mapDefault")}</option>
-              <option value="light">{t("settings.mapLight")}</option>
-              <option value="dark">{t("settings.mapDark")}</option>
-              <option value="openstreet">{t("settings.mapOpenStreet")}</option>
-              <option value="topo">{t("settings.mapTopo")}</option>
-              <option value="satellite">{t("settings.mapSatellite")}</option>
-            </select>
+            <option value="default">{t("settings.mapDefault")}</option>
+            <option value="light">{t("settings.mapLight")}</option>
+            <option value="dark">{t("settings.mapDark")}</option>
+            <option value="openstreet">{t("settings.mapOpenStreet")}</option>
+            <option value="topo">{t("settings.mapTopo")}</option>
+            <option value="satellite">{t("settings.mapSatellite")}</option>
+          </select>
           </label>
 
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
@@ -338,75 +338,6 @@ export function SettingsPanel({ appVersion, versionBadgeStatus }: Props) {
               {t("settings.customizeHrZones")}
             </button>
           </div>
-        </div>
-
-        <div className="links-box">
-          <strong>{t("settings.linksAndContact")}</strong>
-          <div className="settings-links-grid">
-            <a className="settings-link-btn" href="https://github.com/arpanghosh8453/fit-dashboard/issues/new/choose" target="_blank" rel="noreferrer noopener" onClick={openExternalLink}>
-              <IconBug /> {t("settings.bugReport")}
-            </a>
-            <a className="settings-link-btn" href="https://discord.gg/xVu4gK75zG" target="_blank" rel="noreferrer noopener" onClick={openExternalLink}>
-              <IconDiscord /> {t("settings.joinDiscord")}
-            </a>
-            <a className="settings-link-btn" href="https://fitdashboard.app" target="_blank" rel="noreferrer noopener" onClick={openExternalLink}>
-              <IconGlobe /> {t("settings.website")}
-            </a>
-            <a className="settings-link-btn" href="https://www.fitdashboard.app/#about" target="_blank" rel="noreferrer noopener" onClick={openExternalLink}>
-              <IconMail /> {t("settings.contact")}
-            </a>
-          </div>
-        </div>
-
-        <div className="supporter-box">
-          <div style={{ flex: 1 }}>
-            <strong>{t("settings.supporterBadge")}</strong>
-            <p className="small">
-              {supporterBadge
-                ? t("settings.thankYou")
-                : t("settings.enterCode")}
-            </p>
-            {supporterBadge && (
-              <div className="supporter-badge-row">
-                <span className="supporter-badge-inline" title="Supporter Badge Active">{t("settings.supporter")}</span>
-              </div>
-            )}
-          </div>
-          {!supporterBadge ? (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}>
-              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                <input
-                  type="text"
-                  placeholder={t("settings.codePlaceholder")}
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleVerifyCode()}
-                  style={{ width: "110px", fontSize: "12px", padding: "0.35rem" }}
-                />
-                <button
-                  className="btn-primary"
-                  onClick={handleVerifyCode}
-                  disabled={verifying || !codeInput.trim()}
-                  style={{ padding: "0.35rem 0.7rem", fontSize: "12px" }}
-                >
-                  {verifying ? "..." : t("settings.verify")}
-                </button>
-              </div>
-              {codeMsg && (
-                <span style={{ fontSize: "11px", color: codeMsg.type === "success" ? "var(--success)" : "var(--danger)" }}>
-                  {codeMsg.text}
-                </span>
-              )}
-            </div>
-          ) : (
-            <button
-              className="btn-secondary"
-              onClick={() => void removeSupporterBadge()}
-              style={{ whiteSpace: "nowrap" }}
-            >
-              {t("settings.removeBadge")}
-            </button>
-          )}
         </div>
 
         <div className="storage-box">

@@ -1,0 +1,9 @@
+fastapi>=0.110.0
+uvicorn>=0.28.0
+duckdb>=1.0.0
+argon2-cffi>=23.1.0
+fitparse>=1.2.0
+python-multipart>=0.0.9
+pydantic>=2.6.0
+reverse_geocoder>=1.5.1
+pytz>=2024.1

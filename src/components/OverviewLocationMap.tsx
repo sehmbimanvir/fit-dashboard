@@ -16,13 +16,13 @@ type BaseMapInfo = { label: string; tileUrl: string; attribution: string };
 const BASEMAPS: Record<"light" | "dark" | "openstreet" | "topo" | "satellite", BaseMapInfo> = {
   light: {
     label: "Light",
-    tileUrl: "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-    attribution: "(c) OpenStreetMap contributors (c) CARTO",
+    tileUrl: "https://tiles.openfreemap.org/styles/positron",
+    attribution: "(c) OpenStreetMap contributors (c) OpenFreeMap",
   },
   openstreet: {
     label: "OpenStreet",
-    tileUrl: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: "(c) OpenStreetMap contributors",
+    tileUrl: "https://tiles.openfreemap.org/styles/liberty",
+    attribution: "(c) OpenStreetMap contributors (c) OpenFreeMap",
   },
   topo: {
     label: "Topo",
@@ -36,14 +36,17 @@ const BASEMAPS: Record<"light" | "dark" | "openstreet" | "topo" | "satellite", B
   },
   dark: {
     label: "Dark",
-    tileUrl: "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-    attribution: "(c) OpenStreetMap contributors (c) CARTO",
+    tileUrl: "https://tiles.openfreemap.org/styles/dark",
+    attribution: "(c) OpenStreetMap contributors (c) OpenFreeMap",
   },
 };
 
-function styleFromMap(ms: MapStyle, theme: "light" | "dark"): StyleSpecification {
+function styleFromMap(ms: MapStyle, theme: "light" | "dark"): StyleSpecification | string {
   const actualStyle = ms === "default" ? theme : ms;
   const s = BASEMAPS[actualStyle as keyof typeof BASEMAPS];
+  if (s.tileUrl.startsWith("https://tiles.openfreemap.org")) {
+    return s.tileUrl;
+  }
   return {
     version: 8,
     sources: {
@@ -230,6 +233,33 @@ export function OverviewLocationMap({ records, mapStyle, setMapStyle }: Props) {
       cooperativeGestures: true,
     });
     mapRef.current = map;
+
+    const localize = () => {
+      const style = map.getStyle();
+      if (!style || !style.layers) return;
+      for (const layer of style.layers) {
+        if (layer.type === "symbol" && layer.layout) {
+          const textField = layer.layout["text-field"];
+          if (textField) {
+            const str = JSON.stringify(textField);
+            if (str.includes("name")) {
+              try {
+                map.setLayoutProperty(layer.id, "text-field", [
+                  "coalesce",
+                  ["get", "name:en"],
+                  ["get", "name_en"],
+                  ["get", "name:latin"],
+                  ["get", "name_latin"],
+                  ["get", "name"]
+                ]);
+              } catch {}
+            }
+          }
+        }
+      }
+    };
+
+    map.on("styledata", localize);
 
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
